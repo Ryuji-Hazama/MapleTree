@@ -94,6 +94,10 @@ jsonInstance = MapleJson("jsonFile.json", fileEncoding="shift_jis")
 
 &nbsp;&nbsp;&nbsp;&nbsp;**There is no *redo*** in encryption. **DO NOT FORGET** your encryption key, or *you will lose your data FOREVER.*
 
+#### Disclaimers
+
+&nbsp;&nbsp;&nbsp;&nbsp;This encryption is just a basic implementation using AES-128 (Fernet) and is intended for general use cases. It may not be suitable for highly sensitive data or scenarios requiring advanced security measures. If you need stronger security, consider using more robust encryption methods or libraries.
+
 ### Key
 
 &nbsp;&nbsp;&nbsp;&nbsp;A 32-byte byte-string key for encryption.
@@ -339,3 +343,7 @@ jsonFile.write(jsonData)
 &nbsp;&nbsp;&nbsp;&nbsp;Every class parameter has its own getter and setter functions, and you can set, change, or get those values after initializing the class.
 
 - You need to set the encryption key when you set the encryption to `True`.
+
+## Disclaimers for Encryption
+
+&nbsp;&nbsp;&nbsp;&nbsp;The encryption provided by this library is just a basic implementation using AES-128 (Fernet) and is intended for general use cases. It may not be suitable for highly sensitive data or scenarios requiring advanced security measures. If you need stronger security, consider using more robust encryption methods or libraries.

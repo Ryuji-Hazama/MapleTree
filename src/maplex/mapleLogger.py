@@ -28,7 +28,7 @@ class Logger:
             fileMode: Literal["append", "overwrite", "daily"] | None = None,
             configFile: str = "config.json",
             encoding: str | None = None,
-            timestampFormat: str | None = None,
+            timestamp: TimeStamp | None = None,
             **kwargs
         ) -> None:
 
@@ -48,7 +48,7 @@ class Logger:
                 "fileMode": fileMode,
                 "configFile": configFile,
                 "encoding": encoding,
-                "timestampFormat": timestampFormat,
+                "timestamp": timestamp,
                 "getLogger": kwargs.get("getLogger", False),
                 "consoleAlignWidth": kwargs.get("consoleAlignWidth", 16),
                 "fileAlignWidth": kwargs.get("fileAlignWidth", 4)
@@ -166,7 +166,7 @@ class Logger:
 
             if loglevel >= self.config.consoleLogLevel:
                 consolePrefix = self.formatter.format_console(loglevel, callerDepth)
-                print(f"{consolePrefix}: {message}")
+                print(f"{consolePrefix}{self.config.formats.separator}{message}")
         
             if loglevel >= self.config.fileLogLevel:
 
@@ -177,7 +177,7 @@ class Logger:
                     try:
 
                         with open(self.config.logfile, "a", encoding=self.config.encoding) as f:
-                            print(f"{prefixString}: {message}", file=f)
+                            print(f"{prefixString}{self.config.formats.separator}{message}", file=f)
 
                         break
 
@@ -235,21 +235,33 @@ class Logger:
     ################################
     # Error
 
-    def error(self, object: any):
+    def error(self, object: any, exception: Exception | None = None):
 
         '''Error log'''
 
-        self.logWriter(self.LogLevel.ERROR, object, callerDepth=self.DEFAULT_CALLER_DEPTH)
+        if exception is None:
+
+            self.logWriter(self.LogLevel.ERROR, object, callerDepth=self.DEFAULT_CALLER_DEPTH)
+
+        else:
+
+            self.ShowError(exception, message=f"{object}", fatal=False, additionalCallerDepth=1)
 
     #
     ################################
     # Fatal
 
-    def fatal(self, object: any):
+    def fatal(self, object: any, exception: Exception | None = None):
 
         '''Fatal log'''
 
-        self.logWriter(self.LogLevel.FATAL, object, callerDepth=self.DEFAULT_CALLER_DEPTH)
+        if exception is None:
+
+            self.logWriter(self.LogLevel.FATAL, object, callerDepth=self.DEFAULT_CALLER_DEPTH)
+
+        else:
+
+            self.ShowError(exception, message=f"{object}", fatal=True, additionalCallerDepth=1)
 
     #
     ################################
@@ -265,7 +277,7 @@ class Logger:
     ################################
     # Error messages
 
-    def ShowError(self, ex: Exception, message: str | None = None, fatal: bool = False):
+    def ShowError(self, ex: Exception, message: str | None = None, fatal: bool = False, additionalCallerDepth: int = 0) -> None:
 
         '''Show and log error'''
 
@@ -279,9 +291,9 @@ class Logger:
 
         if message is not None:
 
-            self.logWriter(logLevel, message, callerDepth=self.DEFAULT_CALLER_DEPTH)
+            self.logWriter(logLevel, message, callerDepth=self.DEFAULT_CALLER_DEPTH + additionalCallerDepth)
 
-        self.logWriter(logLevel, f"{ex}\n{traceback.format_exc()}", callerDepth=self.DEFAULT_CALLER_DEPTH)
+        self.logWriter(logLevel, f"{ex}\n{traceback.format_exc()}", callerDepth=self.DEFAULT_CALLER_DEPTH + additionalCallerDepth)
 
     #
     ################################
@@ -377,9 +389,9 @@ ToDo list:
 
 * Logger *
 
-- Add option to set date format
-- Add set* functions
 - Configure log format in config file
+- Configure mili sec digits
+- Add set* functions
 
 """
 """ * * * * * * * * * * * * * """

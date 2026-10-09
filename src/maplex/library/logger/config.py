@@ -21,6 +21,18 @@ from .utilities import *
 from library.logger.log_levels import LogLevel
 
 
+class TimeStamp(BaseModel):
+
+    timestampFormat: str | None = None
+    digits: int | None = None
+
+class Formats(BaseModel):
+
+    consoleFormat: str | None = None
+    fileFormat: str | None = None
+    separator: str | None = None
+    timestamp: TimeStamp | None = None
+
 class LoggerConfig(BaseModel):
 
     func: str | None = None
@@ -32,12 +44,10 @@ class LoggerConfig(BaseModel):
     fileMode: Literal["append", "overwrite", "daily"] | None = None
     configFile: str = "config.json"
     encoding: str | None = None
-    timestampFormat: str | None = None
     getLogger: bool | None = None
     consoleAlignWidth: int | None = None
     fileAlignWidth: int | None = None
-    consoleFormat: str = CONSOLE_FORMAT
-    fileFormat: str = FILE_FORMAT
+    formats: Formats | None = None
 
     logConfInstance: None = None
     logConf: dict[str, object] | None = None
@@ -51,9 +61,7 @@ class LoggerConfig(BaseModel):
         try:
 
             super().__init__(**config)
-
             self.consoleColors = getConsoleColors()
-
             self.logConfInstance = self.checkConfigFile(config.get(CONFIG_FILE, self.configFile))
             self.checkOutputDirectory(config.get(WORKING_DIRECTORY, None))
             self.setLogFileName(config.get(FILE_MODE, "append"))
@@ -62,11 +70,13 @@ class LoggerConfig(BaseModel):
             self.setLogFileSize(config.get(MAX_LOG_SIZE, None))
             self.setOutputLogLevels(config.get(CONSOLE_LOG_LEVEL, None), config.get(FILE_LOG_LEVEL, None))
             self.setFileEncoding(config.get(FILE_ENCODING, None))
-            self.setTimestampFormat(config.get(TIMESTAMP_FORMAT, None))
+            self.setTimestampFormat(config.get(PARAM_TIMESTAMP, None))
+            self.setOutputFormat(config.get(CONSOLE_LOG_FORMAT, None), config.get(FILE_LOG_FORMAT, None), config.get(SEPARATOR, None))
             self.saveLogSettings(self.logConfInstance)
 
         except Exception as ex:
 
+            print(ex)
             print(f"{self.consoleColors.Red}Error: Failed to initialize logger config: {ex}{self.consoleColors.Reset}")
             raise ex
 
@@ -245,10 +255,26 @@ class LoggerConfig(BaseModel):
             print(f"{self.consoleColors.Red}Warning: Infinite log file size is not recommended. Using default value.{self.consoleColors.Reset}")
             self.maxLogSize = 3000000
 
+    def getLogLevel(self) -> None:
+
+        '''
+        Get LogLevel configuration from config file.
+        Set namespace specific LogLevel if available, otherwise set default LogLevel.
+        '''
+
+        namespaceSettings = self.logConf.get(NAME_SPACES, [])
+        thisNamespaceSettings = next((ns for ns in namespaceSettings if ns.get(NAME_SPACE) == self.callerName), None)
+
+        if thisNamespaceSettings is not None:
+
+            self.consoleLogLevel = thisNamespaceSettings.get(CONSOLE_LOG_LEVEL, None)
+            self.fileLogLevel = thisNamespaceSettings.get(FILE_LOG_LEVEL, None)
+
     def setOutputLogLevels(self, cmdLogLevel: object, fileLogLevel: object) -> None:
 
-        self.consoleLogLevel = self.__setLogLevel(CONSOLE_LOG_LEVEL, cmdLogLevel)
-        self.fileLogLevel = self.__setLogLevel(FILE_LOG_LEVEL, fileLogLevel)
+        self.getLogLevel()
+        self.consoleLogLevel = self.__setLogLevel(CONSOLE_LOG_LEVEL, cmdLogLevel if self.consoleLogLevel is None else self.consoleLogLevel)
+        self.fileLogLevel = self.__setLogLevel(FILE_LOG_LEVEL, fileLogLevel if self.fileLogLevel is None else self.fileLogLevel)
 
     def __setLogLevel(self, fileOrConsole, loglevel: object) -> LogLevel:
 
@@ -260,7 +286,7 @@ class LoggerConfig(BaseModel):
         
         else:
 
-            tempLogLevel = self.logConf.get(fileOrConsole, "INFO")
+            tempLogLevel = self.logConf.get(fileOrConsole, None)
 
             if tempLogLevel is None:
 
@@ -293,24 +319,107 @@ class LoggerConfig(BaseModel):
 
             self.encoding = fileEncoding
 
-    def setTimestampFormat(self, timestampFormat: str) -> None:
+    def setTimestampFormat(self, timestampFormat: dict) -> None:
 
         """Set timestamp format for logs. Default is "%F %X.%f" (e.g. 2024-06-01 12:34:56.789). You can set this in config file with key "TimestampFormat"."""
 
+        if self.formats is None:
+
+            self.formats = Formats()
+
+        if self.formats.timestamp is None:
+
+            self.formats.timestamp = TimeStamp()
+
         if timestampFormat is not None:
 
-            self.timestampFormat = timestampFormat
+            self.formats.timestamp.timestampFormat = timestampFormat.get(FORMAT, None)
+            self.formats.timestamp.digits = timestampFormat.get(DIGITS, 3)
 
         else:
 
-            configTimestampFormat = self.logConf.get(TIMESTAMP_FORMAT, None)
+            timestampSettings = self.logConf.get(FORMATS, {}).get(TIMESTAMP, {})
+            configTimestampFormat = timestampSettings.get(FORMAT, None)
+            configTimestampDigits = timestampSettings.get(DIGITS, None)
 
             if configTimestampFormat is None:
 
-                configTimestampFormat = "%F %X.%f"
-                self.logConf[TIMESTAMP_FORMAT] = configTimestampFormat
+                configTimestampFormat = TIMESTAMP_FORMAT
+                timestampSettings[FORMAT] = configTimestampFormat
+                self.logConf.setdefault(FORMATS, {})[TIMESTAMP] = timestampSettings
 
-            self.timestampFormat = configTimestampFormat
+            if configTimestampDigits is None:
+
+                configTimestampDigits = MILLISECOND_DIGITS
+                timestampSettings[DIGITS] = configTimestampDigits
+                self.logConf.setdefault(FORMATS, {})[TIMESTAMP] = timestampSettings
+
+            if "TimestampFormat" in self.logConf:
+
+                # Show warning if old config key is used
+                print(f"{self.consoleColors.Yellow}Warning: 'TimestampFormat' key in config file is deprecated. Please use 'Formats.Timestamp' instead.{self.consoleColors.Reset}\nMore details: https://github.com/Ryuji-Hazama/MapleTree/blob/main/readmes/README_Logger.md#settings")
+
+            self.formats.timestamp.timestampFormat = configTimestampFormat
+            self.formats.timestamp.digits = configTimestampDigits
+
+    def setOutputFormat(self, consoleFormat: str, fileFormat: str, separator: str | None = None) -> None:
+
+        """Set output format for console and file logs. Default is "[{level}]{func} {callerFunc}{callerLine}" for console and "({pid}) {timestamp} [{level}]{func} {callerName}{callerFunc}({callerLine})" for file. You can set this in config file with keys "ConsoleLogFormat" and "FileLogFormat"."""
+
+        if self.formats is None:
+
+            self.formats = Formats()
+
+        # Console format
+
+        if consoleFormat is not None:
+
+            self.formats.consoleFormat = consoleFormat
+
+        else:
+
+            self.formats.consoleFormat = self.logConf.get(FORMATS, {}).get(CONSOLE_LOG_FORMAT, None)
+
+            if self.formats.consoleFormat is None:
+
+                self.formats.consoleFormat = CONSOLE_FORMAT
+                formatConf = self.logConf.get(FORMATS, {})
+                formatConf[CONSOLE_LOG_FORMAT] = CONSOLE_FORMAT
+                self.logConf[FORMATS] = formatConf
+
+        # File format
+
+        if fileFormat is not None:
+
+            self.formats.fileFormat = fileFormat
+
+        else:
+
+            self.formats.fileFormat = self.logConf.get(FORMATS, {}).get(FILE_LOG_FORMAT, None)
+
+            if self.formats.fileFormat is None:
+
+                self.formats.fileFormat = FILE_FORMAT
+                formatConf = self.logConf.get(FORMATS, {})
+                formatConf[FILE_LOG_FORMAT] = FILE_FORMAT
+                self.logConf[FORMATS] = formatConf
+
+        # Message separator
+
+        if separator is not None:
+
+            self.formats.separator = separator
+
+        else:
+
+            self.formats.separator = self.logConf.get(FORMATS, {}).get(SEPARATOR, None)
+
+            if self.formats.separator is None:
+
+                self.formats.separator = DEFAULT_SEPARATOR
+                formatConf = self.logConf.get(FORMATS, {})
+                formatConf[SEPARATOR] = DEFAULT_SEPARATOR
+                self.logConf[FORMATS] = formatConf
 
     def saveLogSettings(self, logConfInstance: MapleJson | None) -> None:
 
@@ -348,12 +457,12 @@ class LoggerConfig(BaseModel):
             MAX_LOG_SIZE: self.maxLogSize,
             FILE_MODE: "daily" if self.logfile and "log_" in self.logfile else "append",
             FILE_ENCODING: self.encoding,
-            TIMESTAMP_FORMAT: self.timestampFormat,
+            TIMESTAMP: self.formats.timestamp if self.formats.timestamp else None,
             GET_LOGGER: bool(self.func),
             CONSOLE_ALIGN_WIDTH: self.consoleAlignWidth,
             FILE_ALIGN_WIDTH: self.fileAlignWidth,
-            CONSOLE_FORMAT: self.consoleFormat,
-            FILE_FORMAT: self.fileFormat,
+            PARAM_CONSOLE_FORMAT: self.formats.consoleFormat,
+            PARAM_FILE_FORMAT: self.formats.fileFormat,
             PROCESS_ID: self.pid
         }
 

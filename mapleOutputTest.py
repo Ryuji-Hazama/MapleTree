@@ -5,6 +5,7 @@ configuration modification effects of the mapleLogger module.
 
 import datetime
 import src.maplex as maplex
+from test_class.testClass import TestLogger
 
 def runTest():
 
@@ -162,6 +163,8 @@ def runTest():
 
             logger.ShowError(e, "An exception occurred during division. (Error level message with stack trace)")
             logger.ShowError(e, "An exception occurred during division. (Fatal level message with stack trace)", True)
+            logger.error("An exception occurred during division. (Error level message with stack trace, new method)", e)
+            logger.fatal("An exception occurred during division. (Fatal level message with stack trace, new method)", e)
 
         noFucnLogger = maplex.Logger()
         noFucnLogger.info("This is a log message from a logger without function name.")
@@ -176,6 +179,10 @@ def runTest():
         loggerAlignTest.error("This is an ERROR level message to test alignment.")
         loggerAlignTest.fatal("This is a FATAL level message to test alignment.")
         loggerAlignTest.log("This is a NONE level message to test alignment.")
+
+        # Namespace specific log level test
+
+        TestLogger().log_messages()
 
         logger.log("Maple Output Test Completed")
 
