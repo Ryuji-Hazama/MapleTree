@@ -389,9 +389,9 @@ ToDo list:
 
 * Logger *
 
-- Configure log format in config file
 - Configure mili sec digits
 - Add set* functions
+- Add multiple log output destinations
 
 """
 """ * * * * * * * * * * * * * """
