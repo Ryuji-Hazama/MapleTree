@@ -374,11 +374,11 @@ class LoggerConfig(BaseModel):
 
         if consoleFormat is not None:
 
-            self.formats.consoleFormat = consoleFormat
+            self.formats.consoleFormat = self.__validateDateTimeFormat(consoleFormat)[1]
 
         else:
 
-            self.formats.consoleFormat = self.logConf.get(FORMATS, {}).get(CONSOLE_LOG_FORMAT, None)
+            self.formats.consoleFormat = self.__validateDateTimeFormat(self.logConf.get(FORMATS, {}).get(CONSOLE_LOG_FORMAT, None))
 
             if self.formats.consoleFormat is None:
 
@@ -391,11 +391,11 @@ class LoggerConfig(BaseModel):
 
         if fileFormat is not None:
 
-            self.formats.fileFormat = fileFormat
+            self.formats.fileFormat = self.__validateDateTimeFormat(fileFormat)
 
         else:
 
-            self.formats.fileFormat = self.logConf.get(FORMATS, {}).get(FILE_LOG_FORMAT, None)
+            self.formats.fileFormat = self.__validateDateTimeFormat(self.logConf.get(FORMATS, {}).get(FILE_LOG_FORMAT, None))
 
             if self.formats.fileFormat is None:
 
@@ -420,6 +420,24 @@ class LoggerConfig(BaseModel):
                 formatConf = self.logConf.get(FORMATS, {})
                 formatConf[SEPARATOR] = DEFAULT_SEPARATOR
                 self.logConf[FORMATS] = formatConf
+
+    def __validateDateTimeFormat(self, log_format: str) -> str:
+
+        """Validate the timestamp format string"""
+
+        if log_format is None or '{timestamp:' not in log_format:
+            return log_format
+
+        try:
+
+            timestamp_format = log_format.split('{timestamp:')[1].split('}')[0]
+            _ = datetime.strptime(timestamp_format, TIMESTAMP_FORMAT)
+            return log_format
+
+        except ValueError:
+
+            print(f"{self.consoleColors.Yellow}Warning: Invalid timestamp format '{timestamp_format}'. Falling back to default format.{self.consoleColors.Reset}")
+            return log_format.replace(f'{{timestamp:{timestamp_format}}}', f'{{timestamp:{TIMESTAMP_FORMAT}}}')
 
     def saveLogSettings(self, logConfInstance: MapleJson | None) -> None:
 
