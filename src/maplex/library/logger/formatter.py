@@ -108,7 +108,7 @@ class Formatter:
 
             case self.logLevel.WARN:
 
-                col = self.consoleColors.bRed
+                col = self.consoleColors.Yellow
 
             case self.logLevel.ERROR:
 
